@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mg Zan Game Shop - Premium Dashboard</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #f4f4f4; 
+            margin: 0; 
+            padding-bottom: 70px; 
+        }
+        
+        /* Navbar */
+        .navbar { 
+            background: #333; color: white; position: fixed; bottom: 0; width: 100%;
+            display: flex; justify-content: space-around; padding: 0; z-index: 1500;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.2);
+        }
+        .navbar a { 
+            color: #bbb; text-decoration: none; cursor: pointer; padding: 15px 0;
+            flex-grow: 1; text-align: center; font-weight: bold; transition: 0.3s;
+        }
+        .navbar a.active-nav { 
+            color: #ffcc00; background: #444; border-top: 3px solid #ffcc00;
+        }
+
+        /* Fixed Logout Button - Top Right */
+        #logout-nav-top {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            background: #ff4d4d;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: bold;
+            z-index: 2001;
+            display: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        /* Overlay & Popups */
+        #overlay, #image-viewer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 3000;
+        }
+        .msg-box { background: white; padding: 20px; border-radius: 8px; width: 300px; position: relative; text-align: center; }
+        .close-btn { position: absolute; top: 10px; right: 10px; cursor: pointer; font-weight: bold; font-size: 20px; color: #333; }
+        
+        /* Image Preview Box for Admin */
+        .viewer-box { position: relative; max-width: 90%; max-height: 90%; }
+        .viewer-box img { max-width: 100%; max-height: 80vh; border-radius: 8px; border: 3px solid white; }
+        .close-viewer { position: absolute; top: -40px; right: 0; color: white; font-size: 30px; cursor: pointer; }
+
+        /* UI Elements */
+        .container { padding: 20px; max-width: 800px; margin: auto; }
+        .section { display: none; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-top: 20px; }
+        .active { display: block; }
+        .hidden { display: none !important; }
+
+        input, select, button { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 15px;}
+        
+        /* Submit Button Disabled/Enabled State */
+        .submit-btn { 
+            background: #ccc; 
+            color: white; 
+            border: none; 
+            cursor: not-allowed; 
+            font-weight: bold; 
+            transition: 0.3s;
+        }
+        .submit-btn.enabled { 
+            background: #28a745; 
+            cursor: pointer; 
+        }
+
+        /* Other Buttons Style */
+        .approve-btn { background: #007bff; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+        .edit-btn { background: #ffc107; color: black; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+        .delete-btn { background: #dc3545; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+        .view-btn { background: #17a2b8; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+
+        /* Rank Design */
+        .rank-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0; }
+        .rank-btn { background: #eee; border: 2px solid #ddd; padding: 10px; border-radius: 5px; cursor: pointer; text-align: center; font-weight: bold; transition: 0.3s; }
+        .rank-btn.selected { background: #ffcc00; border-color: #e6b800; color: #000; }
+
+        /* Upload Style */
+        .upload-container { border: 2px dashed #28a745; border-radius: 10px; padding: 10px; text-align: center; cursor: pointer; margin: 10px 0; background: #f9fff9; overflow: hidden;}
+        .upload-icon { width: 50px; margin-bottom: 5px; }
+        #preview-img { max-width: 100%; height: auto; border-radius: 8px; display: none; margin: 10px auto; }
+
+        /* Checkbox Animation */
+        .confirm-wrapper { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 15px 0; }
+        #confirm { width: 20px; height: 20px; cursor: pointer; }
+        .loader-small {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #28a745;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Admin Controls in Dashboard */
+        .admin-box { background: #f0f7ff; border: 2px dashed #0072ff; padding: 15px; border-radius: 10px; margin-bottom: 20px; }
+
+        /* Table Style */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #2c3e50; color: white; }
+        
+        .action-group { display: flex; gap: 5px; flex-wrap: wrap; }
+
+        @media (max-width: 600px) {
+            th, td { padding: 8px; font-size: 13px; }
+        }
+    </style>
+</head>
+<body>
+
+<a href="javascript:location.reload()" id="logout-nav-top">Logout 🔒</a>
+
+<div id="image-viewer">
+    <div class="viewer-box">
+        <span class="close-viewer" onclick="closeViewer()">&times;</span>
+        <img id="full-view-img" src="">
+    </div>
+</div>
+
+<div id="login-screen" style="position:fixed; width:100%; height:100%; background:linear-gradient(45deg, #0f2027, #2c5364); z-index:2000; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+    <div style="background: white; padding: 30px; border-radius: 20px; width: 300px; text-align: center;">
+        <h2 style="margin-top:0;">Chou By 1 ပွဲသို့ စရင်းသွင်းရန်</h2>
+        <input type="text" id="tg-user" placeholder="telegram @username ထည့်ပါ">
+        <button onclick="login()" style="background: #0072ff; color: white; border: none; font-weight: bold;">ဝင်ရောက်မည်</button>
+    </div>
+</div>
+
+<div id="overlay">
+    <div class="msg-box">
+        <span class="close-btn" onclick="closeBox()">&times;</span>
+        <h3 id="msg-box-title">Welcome!</h3>
+        <p id="msg-box-body">Mg Zan Tiktok Acc ကို Follow မထားရသေးပါက follow ထားပေးပါ</p>
+        <a id="msg-box-link" href="https://www.tiktok.com/@golden_brother_game.shop?_r=1&_t=ZS-94gEzCfrzUe" target="_blank" style="color:#ff0050; font-weight:bold; text-decoration:none;">golden_brother_game.shop</a>
+    </div>
+</div>
+
+<div class="container">
+    
+    <div id="register" class="section active">
+        <h2>Register Game Info</h2>
+        <input type="text" placeholder="In Game Name" id="ign" oninput="validateForm()">
+        <input type="number" pattern="\d*" inputmode="numeric" placeholder="Game ID (Number Only)" id="gid" oninput="validateForm()">
+        
+        <label>High Rank (Select One):</label>
+        <div class="rank-container">
+            <div class="rank-btn" onclick="selectRank('Epic', this)">Epic</div>
+            <div class="rank-btn" onclick="selectRank('Legend', this)">Legend</div>
+            <div class="rank-btn" onclick="selectRank('Mythic', this)">Mythic</div>
+            <div class="rank-btn" onclick="selectRank('Mythical Honor', this)">Mythical Honor</div>
+            <div class="rank-btn" onclick="selectRank('Mythical Glory', this)">Mythical Glory</div>
+            <div class="rank-btn" onclick="selectRank('Mythical Immortal', this)">Mythical Immortal</div>
+        </div>
+        <input type="hidden" id="selectedRank" value="">
+
+        <label>TikTok Follow Screenshot:</label>
+        <div class="upload-container" onclick="document.getElementById('proof').click()">
+            <img src="https://cdn-icons-png.flaticon.com/512/338/338922.png" id="up-icon" class="upload-icon">
+            <img id="preview-img">
+            <span id="file-name" style="display:block; color:#007bff; font-weight:bold;">ပုံထည့်ရန်နှိပ်ပါ</span>
+        </div>
+        <input type="file" id="proof" accept="image/*" style="display: none;" onchange="updateFileName(this)">
+
+        <div class="confirm-wrapper">
+            <input type="checkbox" id="confirm" onchange="handleCheckbox(this)">
+            <label for="confirm">အချက်အလက်များ မှန်ကန်ပါသည် ☑</label>
+            <div id="chk-loader" class="loader-small"></div>
+        </div>
+
+        <button id="main-submit-btn" class="submit-btn" onclick="submitData()" disabled>Submit</button>
+    </div>
+
+    <div id="list" class="section">
+        <h2 id="list-title">Registered Members</h2>
+
+        <div id="admin-direct-add" class="admin-box hidden">
+            <h3 id="form-title" style="margin-top:0;">Add New Player</h3>
+            <input type="hidden" id="edit-key">
+            <input type="text" id="p-name" placeholder="Player Name">
+            <input type="text" id="p-id" placeholder="Game ID">
+            <label>Rank:</label>
+            <select id="p-rank" onchange="autoSelectGroup()">
+                <option value="Epic">Epic</option>
+                <option value="Legend">Legend</option>
+                <option value="Mythic">Mythic</option>
+                <option value="Mythical Honor">Mythical Honor</option>
+                <option value="Mythical Glory">Mythical Glory</option>
+                <option value="Mythical Immortal">Mythical Immortal</option>
+            </select>
+            <label>Group (Type Group Name):</label>
+            <input type="text" id="p-group" placeholder="Example: Group A">
+
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button id="save-btn" onclick="adminSaveData()" style="background:#0072ff; color:white; border:none;">Add Player</button>
+                <button id="cancel-btn" onclick="resetAdminForm()" class="hidden" style="background:#eee; border:1px solid #ddd;">Cancel</button>
+            </div>
+        </div>
+
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>No.</th>
+                        <th>Name</th>
+                        <th>ID</th>
+                        <th>Rank</th>
+                        <th>Group</th>
+                        <th class="admin-only hidden">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="member-table"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="admin-panel" class="section">
+        <h2>Pending Requests</h2>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>ID</th>
+                        <th>Rank</th>
+                        <th>Photo</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-pending-table"></tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<div class="navbar">
+    <a id="nav-register" onclick="showSection('register')" class="active-nav">စာရင်းသွင်းရန်</a>
+    <a id="nav-list" onclick="showSection('list')">စာရင်းကြည့်ရန်</a>
+    <a id="nav-admin" onclick="showSection('admin-panel')" style="display:none;">Admin</a>
+</div>
+
+<script>
+    // Firebase Setup
+    const firebaseConfig = { databaseURL: "https://mgzandiamondsshop-default-rtdb.firebaseio.com/" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    
+    let isAdmin = false;
+
+    // Telegram Bot Setup
+    const BOT_TOKEN = "7858270766:AAETCC1W6mIneY7-lhcrDvaNdcwaoRHcfEE";
+    const CHAT_ID = "7592705124";
+
+    // Login Function
+    function login() {
+        const user = document.getElementById('tg-user').value.trim();
+        if (!user || !user.includes("@")) return alert("Telegram username (@) ပါဝင်အောင် ထည့်ပေးပါ");
+
+        if (user === "@mgzan201") {
+            isAdmin = true;
+            document.getElementById('nav-admin').style.display = 'block';
+            document.getElementById('nav-register').style.display = 'none';
+            document.getElementById('admin-direct-add').classList.remove('hidden');
+            document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('hidden'));
+            showSection('admin-panel');
+        } else {
+            document.getElementById('overlay').style.display = 'flex';
+            showSection('register');
+        }
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('logout-nav-top').style.display = 'block'; 
+        loadApprovedData();
+    }
+
+    function closeBox() { document.getElementById('overlay').style.display = 'none'; }
+    function closeViewer() { document.getElementById('image-viewer').style.display = 'none'; }
+    function openViewer(src) { 
+        document.getElementById('full-view-img').src = src;
+        document.getElementById('image-viewer').style.display = 'flex';
+    }
+
+    // Section Control
+    function showSection(id) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.querySelectorAll('.navbar a').forEach(a => a.classList.remove('active-nav'));
+        
+        const navId = 'nav-' + id.replace('-panel','');
+        if(document.getElementById(navId)) document.getElementById(navId).classList.add('active-nav');
+
+        if(id === 'list') loadApprovedData();
+        if(id === 'admin-panel') loadPendingData();
+    }
+
+    // Rank Selection
+    function selectRank(rank, element) {
+        document.querySelectorAll('.rank-btn').forEach(btn => btn.classList.remove('selected'));
+        element.classList.add('selected');
+        document.getElementById('selectedRank').value = rank;
+        validateForm(); 
+    }
+
+    // Image Preview for User
+    let tempImageBase64 = "";
+    function updateFileName(input) {
+        const preview = document.getElementById('preview-img');
+        const icon = document.getElementById('up-icon');
+        const label = document.getElementById('file-name');
+
+        if (input.files.length > 0) {
+            const file = input.files[0];
+            label.innerText = "Selected: " + file.name;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                tempImageBase64 = e.target.result;
+                preview.src = e.target.result;
+                preview.style.display = "block";
+                icon.style.display = "none";
+            }
+            reader.readAsDataURL(file);
+        }
+        validateForm(); 
+    }
+
+    // Checkbox Loader Logic
+    function handleCheckbox(cb) {
+        if(cb.checked) {
+            cb.style.display = "none";
+            document.getElementById('chk-loader').style.display = "inline-block";
+            setTimeout(() => {
+                document.getElementById('chk-loader').style.display = "none";
+                cb.style.display = "inline-block";
+                validateForm();
+            }, 1000);
+        } else {
+            validateForm();
+        }
+    }
+
+    // Form Validation Logic
+    function validateForm() {
+        const ign = document.getElementById('ign').value.trim();
+        const gid = document.getElementById('gid').value.trim();
+        const rank = document.getElementById('selectedRank').value;
+        const proof = document.getElementById('proof').files.length;
+        const check = document.getElementById('confirm').checked;
+        const btn = document.getElementById('main-submit-btn');
+
+        if (ign && gid && rank && proof > 0 && check) {
+            btn.disabled = false;
+            btn.classList.add('enabled');
+        } else {
+            btn.disabled = true;
+            btn.classList.remove('enabled');
+        }
+    }
+
+    // Auto Group Selection Logic
+    function autoSelectGroup() {
+        const rank = document.getElementById('p-rank').value;
+        let group = "Group C";
+        if (rank === 'Epic' || rank === 'Legend') group = "Group A";
+        else if (rank === 'Mythic' || rank === 'Mythical Honor') group = "Group B";
+        document.getElementById('p-group').value = group;
+    }
+
+    // --- Data Functions ---
+
+    // User Submit
+    async function submitData() {
+        const ign = document.getElementById('ign').value.trim();
+        const gid = document.getElementById('gid').value.trim();
+        const rank = document.getElementById('selectedRank').value;
+        const photoFile = document.getElementById('proof').files[0];
+        const btn = document.getElementById('main-submit-btn');
+
+        btn.innerText = "Processing...";
+        btn.disabled = true;
+
+        // Telegram Logic
+        const formData = new FormData();
+        formData.append("chat_id", CHAT_ID);
+        formData.append("photo", photoFile);
+        formData.append("caption", `🔔 New Registration\n👤 Name: ${ign}\n🆔 ID: ${gid}\n📊 Rank: ${rank}`);
+
+        try {
+            const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+                method: "POST",
+                body: formData
+            });
+            const resData = await response.json();
+            
+            // Firebase Push with Image URL (from Base64 for display in Admin)
+            db.ref('members').push({
+                ign: ign,
+                gid: gid,
+                rank: rank,
+                img: tempImageBase64, 
+                status: "pending"
+            }).then(() => {
+                document.getElementById('msg-box-title').innerText = "စာရင်းသွင်းပြီးပါပြီ";
+                document.getElementById('msg-box-body').innerText = "သင်ရဲ့ အချက်အလက်တွေကို Mg Zan စစ်ဆေးနေပါတယ် ခနစောင့်ပေးပါ";
+                document.getElementById('msg-box-link').style.display = "none";
+                document.getElementById('overlay').style.display = 'flex';
+                
+                // Reset Form
+                document.getElementById('ign').value = "";
+                document.getElementById('gid').value = "";
+                document.getElementById('selectedRank').value = "";
+                document.getElementById('proof').value = "";
+                document.getElementById('confirm').checked = false;
+                document.getElementById('preview-img').style.display = "none";
+                document.getElementById('up-icon').style.display = "inline-block";
+                document.getElementById('file-name').innerText = "ပုံထည့်ရန်နှိပ်ပါ";
+                document.querySelectorAll('.rank-btn').forEach(b => b.classList.remove('selected'));
+                
+                btn.innerText = "Submit";
+                validateForm();
+                showSection('list');
+            });
+
+        } catch (err) {
+            console.error(err);
+            alert("Error submitting data.");
+            btn.innerText = "Submit";
+            btn.disabled = false;
+        }
+    }
+
+    // Admin Direct Save/Update
+    function adminSaveData() {
+        const name = document.getElementById('p-name').value.trim();
+        const id = document.getElementById('p-id').value.trim();
+        const rank = document.getElementById('p-rank').value;
+        const group = document.getElementById('p-group').value.trim(); 
+        const editKey = document.getElementById('edit-key').value;
+
+        if (!name || !id) return alert("Fill Name and ID");
+
+        const data = { 
+            ign: name, 
+            gid: id, 
+            rank: rank, 
+            customGroup: group || "No Group", 
+            status: "approved" 
+        };
+
+        if (editKey) {
+            db.ref('members/' + editKey).update(data).then(() => {
+                alert("Updated!");
+                resetAdminForm();
+            });
+        } else {
+            db.ref('members').push(data).then(() => {
+                alert("Added!");
+                resetAdminForm();
+            });
+        }
+    }
+
+    // Load Approved Members
+    function loadApprovedData() {
+        const tbody = document.getElementById('member-table');
+        db.ref('members').on('value', (snapshot) => {
+            tbody.innerHTML = "";
+            let count = 1;
+            snapshot.forEach((child) => {
+                const key = child.key;
+                const data = child.val();
+                if (data.status === "approved") {
+                    let group = data.customGroup || ((data.rank === 'Epic' || data.rank === 'Legend') ? "Group A" : (data.rank === 'Mythic' || data.rank === 'Mythical Honor') ? "Group B" : "Group C");
+                    
+                    let actionHtml = isAdmin ? `
+                        <td class="admin-only">
+                            <div class="action-group">
+                                <button class="edit-btn" onclick="prepareEdit('${key}', '${data.ign}', '${data.gid}', '${data.rank}', '${group}')">Edit</button>
+                                <button class="delete-btn" onclick="deleteData('${key}')">Del</button>
+                            </div>
+                        </td>` : '';
+
+                    tbody.innerHTML += `<tr>
+                        <td>${count++}</td>
+                        <td>${data.ign}</td>
+                        <td>${data.gid}</td>
+                        <td>${data.rank}</td>
+                        <td><strong>${group}</strong></td>
+                        ${actionHtml}
+                    </tr>`;
+                }
+            });
+        });
+    }
+
+    // Load Pending Requests with Image Button
+    function loadPendingData() {
+        const tbody = document.getElementById('admin-pending-table');
+        db.ref('members').on('value', (snapshot) => {
+            tbody.innerHTML = "";
+            snapshot.forEach((child) => {
+                const key = child.key;
+                const data = child.val();
+                if (data.status === "pending") {
+                    let imgHtml = data.img ? `<button class="view-btn" onclick="openViewer('${data.img}')">View Proof</button>` : 'No Photo';
+                    tbody.innerHTML += `<tr>
+                        <td>${data.ign}</td>
+                        <td>${data.gid}</td>
+                        <td>${data.rank}</td>
+                        <td>${imgHtml}</td>
+                        <td>
+                            <div class="action-group">
+                                <button class="approve-btn" onclick="approveMember('${key}')">Approve</button>
+                                <button class="edit-btn" onclick="prepareEditFromPending('${key}', '${data.ign}', '${data.gid}', '${data.rank}')">Edit</button>
+                                <button class="delete-btn" onclick="deleteData('${key}')">Reject</button>
+                            </div>
+                        </td>
+                    </tr>`;
+                }
+            });
+        });
+    }
+
+    function approveMember(key) {
+        db.ref('members/' + key).update({ status: "approved" }).then(() => alert("Approved!"));
+    }
+
+    function deleteData(key) {
+        if (confirm("စာရင်းဖျက်မှာ သေချာပါသလား?")) db.ref('members/' + key).remove();
+    }
+
+    function prepareEdit(key, name, id, rank, group) {
+        document.getElementById('edit-key').value = key;
+        document.getElementById('p-name').value = name;
+        document.getElementById('p-id').value = id;
+        document.getElementById('p-rank').value = rank;
+        document.getElementById('p-group').value = group || "";
+        document.getElementById('save-btn').innerText = "Update Member & Group";
+        document.getElementById('form-title').innerText = "📝 Edit Member Info";
+        document.getElementById('cancel-btn').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function prepareEditFromPending(key, name, id, rank) {
+        showSection('list');
+        let group = (rank === 'Epic' || rank === 'Legend') ? "Group A" : (rank === 'Mythic' || rank === 'Mythical Honor') ? "Group B" : "Group C";
+        prepareEdit(key, name, id, rank, group);
+    }
+
+    function resetAdminForm() {
+        document.getElementById('edit-key').value = '';
+        document.getElementById('p-name').value = '';
+        document.getElementById('p-id').value = '';
+        document.getElementById('p-group').value = '';
+        document.getElementById('save-btn').innerText = "Add Player";
+        document.getElementById('form-title').innerText = "Add New Player";
+        document.getElementById('cancel-btn').classList.add('hidden');
+        autoSelectGroup();
+    }
+</script>
+
+</body>
+</html>
